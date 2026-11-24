@@ -270,6 +270,59 @@ export async function storeProjectMedia(file: File): Promise<MediaMeta> {
   return m;
 }
 
+/** Store a personal "play-along" reference video for the active project, in its own
+ *  slot. Unlike storeProjectMedia this is device-local: it does NOT touch the shared
+ *  Base (song/length), is never broadcast, and is never bundled into exports. */
+export async function storeReferenceMedia(file: File): Promise<MediaMeta> {
+  const m = await putMedia(activeId, file, 'ref');
+  void requestPersist();
+  return m;
+}
+
+// A reference video's alignment offset (seconds) — how far its timeline leads the
+// song/clock, so a found video with a count-in lines up. Stored on the SHARED Base
+// keyed by the video's filename, so it persists with the project AND syncs to anyone
+// who later loads a video with the same name (see Base.refOffsets). The session layer
+// (setReferenceOffset there) applies this locally and propagates it to the band.
+export function getReferenceOffset(fileName: string): number {
+  const n = meta.base.refOffsets?.[fileName];
+  return typeof n === 'number' && Number.isFinite(n) ? n : 0;
+}
+
+/** Apply a reference-video offset to the shared Base (local + persisted). The
+ *  broadcast to other devices is done by the session wrapper of the same name. */
+export function setReferenceOffset(fileName: string, sec: number): void {
+  if (!fileName) return;
+  if (!meta.base.refOffsets) meta.base.refOffsets = {};
+  meta.base.refOffsets[fileName] = r2(sec);
+  save();
+}
+
+// Remembered size of the resizable video area, per project AND seat (the Maestro's
+// main video and a Player's reference video each keep their own). Device-local.
+const VID_SIZE_KEY = (id: string, seat: string) => `bandassemble:vidSize:${id}:${seat}`;
+
+export function getVideoSize(seat: string): { w: number; h: number } | null {
+  try {
+    const v = localStorage.getItem(VID_SIZE_KEY(activeId, seat));
+    if (!v) return null;
+    const o = JSON.parse(v) as { w?: unknown; h?: unknown };
+    const w = Number(o.w);
+    const h = Number(o.h);
+    return w > 0 && h > 0 ? { w, h } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setVideoSize(seat: string, w: number, h: number): void {
+  try {
+    localStorage.setItem(VID_SIZE_KEY(activeId, seat), JSON.stringify({ w: Math.round(w), h: Math.round(h) }));
+  } catch {
+    /* storage blocked — the size just won't persist across reloads */
+  }
+}
+
 /** Adopt a joined session's AUTHORITATIVE project (id + title + Base + the full
  *  role & chart set) so a device that joined a discovered session mirrors the
  *  Maestro exactly. It REPLACES the whole role/chart set — any role the Maestro

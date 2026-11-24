@@ -58,6 +58,14 @@ export interface TransposeMsg {
   semitones: number;
 }
 
+/** A reference-video alignment offset for a named video file changed. Routed any
+ *  seat → Maestro (intent) → all, so the Maestro persists it in the shared Base and
+ *  every device — including ones that join later — reuses it for that filename. */
+export interface RefOffsetMsg {
+  fileName: string;
+  offsetSec: number;
+}
+
 /** Player clock/ping → Maestro, Maestro clock/pong → Player */
 export interface PingMsg {
   t1: number;

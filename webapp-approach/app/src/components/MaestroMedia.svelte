@@ -4,17 +4,24 @@
   // and the band follows it. Transport is driven by the TransportBar (so the
   // Maestro stays authoritative), not the element's own controls. For an audio-only
   // project the element is still here (hidden) to be the sound/clock; video shows.
+  // The video area is user-resizable (drag the corner); its size is remembered per
+  // project + seat. A scrubber under the video seeks the band and scales with it.
   import { onDestroy, onMount } from 'svelte';
   import { session } from '../session.svelte';
-  import { activeId, meta, storeProjectMedia } from '../view.svelte';
+  import { activeId, meta, storeProjectMedia, getVideoSize, setVideoSize } from '../view.svelte';
   import { getMediaUrl } from '../lib/media';
+  import Scrubber from './Scrubber.svelte';
   const s = session!;
 
   let mediaEl = $state<HTMLMediaElement | undefined>(undefined);
+  let box = $state<HTMLDivElement | undefined>(undefined);
   let url = $state('');
   let name = $state('');
   let isVideo = $state(false);
   let missing = $state(false); // project names media, but its bytes aren't on this device
+
+  // Restored once; applied as the box's initial inline size (the user then drags it).
+  const saved = getVideoSize('maestro');
 
   onMount(async () => {
     const got = await getMediaUrl(activeId);
@@ -32,6 +39,15 @@
   // the element (re)mounts, e.g. after loading/replacing the media.
   $effect(() => {
     s.attachMedia(mediaEl);
+  });
+
+  // Persist the resizable box's size as the user drags its corner.
+  $effect(() => {
+    const el = box;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setVideoSize('maestro', el.offsetWidth, el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
   });
 
   async function onFile(e: Event) {
@@ -54,12 +70,18 @@
 <div class="mm" class:audioOnly={!!url && !isVideo}>
   {#if url}
     {#if isVideo}
-      <!-- svelte-ignore a11y_media_has_caption -->
-      <video class="vid" bind:this={mediaEl} src={url} playsinline preload="auto"></video>
+      <div class="box" bind:this={box} style={saved ? `width:${saved.w}px;height:${saved.h}px` : ''}>
+        <!-- svelte-ignore a11y_media_has_caption -->
+        <video class="vid" bind:this={mediaEl} src={url} playsinline preload="auto"></video>
+        <Scrubber />
+      </div>
     {:else}
       <!-- audio-only: kept in the DOM to be the sound + clock, no visual player -->
       <audio class="hidden-aud" bind:this={mediaEl} src={url} preload="auto"></audio>
-      <span class="label">♪ {name}</span>
+      <div class="audstack">
+        <span class="label">♪ {name}</span>
+        <Scrubber />
+      </div>
     {/if}
   {:else if missing}
     <label class="attach" title="This project names a recording, but its file isn't on this device — pick it to play.">
@@ -79,18 +101,42 @@
     flex: none;
     display: flex;
     justify-content: center;
-    align-items: center;
+    align-items: flex-start;
     gap: 10px;
   }
   .mm.audioOnly {
     justify-content: flex-start;
   }
-  .vid {
-    max-height: 30vh;
-    max-width: 100%;
+  /* The resizable video area: drag the bottom-right corner to resize; the size is
+     remembered per project + seat. The scrubber lives inside, so it scales with it. */
+  .box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    resize: both;
+    overflow: hidden;
     background: #000;
     border: 1px solid #2a3340;
     border-radius: 10px;
+    padding: 0 6px 4px;
+    width: min(100%, 560px);
+    height: 36vh;
+    max-width: 100%;
+    min-width: 220px;
+    min-height: 150px;
+  }
+  .vid {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+  .audstack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(100%, 560px);
   }
   .hidden-aud {
     display: none;

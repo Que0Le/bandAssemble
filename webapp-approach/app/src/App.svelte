@@ -12,6 +12,7 @@
   import SessionShare from './components/SessionShare.svelte';
   import ViewModeToggle from './components/ViewModeToggle.svelte';
   import TransportBar from './components/TransportBar.svelte';
+  import ReferenceVideo from './components/ReferenceVideo.svelte';
   import Editor from './components/Editor.svelte';
 
   onMount(() => session?.start());
@@ -104,6 +105,11 @@
     </div>
     {#if SEAT === 'maestro'}
       <MaestroMedia />
+    {:else}
+      <!-- Players only: a personal play-along video, a passenger slaved to the clock;
+           the chart keeps following the band unchanged. The Maestro already has the
+           song itself (MaestroMedia), so no reference video there. -->
+      <ReferenceVideo />
     {/if}
     <div class="chart-fill">
       <Chart />

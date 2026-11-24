@@ -21,6 +21,7 @@ import {
   setChart,
   removeRole as applyRemoveRole,
   setTranspose as applySetTranspose,
+  setReferenceOffset as applySetReferenceOffset,
   meta,
   activeId,
   adoptProject,
@@ -35,6 +36,7 @@ import type {
   ChartMsg,
   ProjectSyncMsg,
   TransposeMsg,
+  RefOffsetMsg,
 } from './lib/protocol';
 
 const params = new URLSearchParams(location.search);
@@ -150,6 +152,13 @@ export class Session {
         setChart(p.roleId, p.objects); // apply, then distribute to everyone
         this.transport.send('chart/update', p);
       });
+      // A player aligned a named reference video: adopt it onto the shared Base (the
+      // Maestro persists the project, so later joiners get it via project/sync) and
+      // relay it to everyone who's already here.
+      this.transport.on('intent/refOffset', (p: RefOffsetMsg) => {
+        applySetReferenceOffset(p.fileName, p.offsetSec);
+        this.transport.send('base/refOffset', p);
+      });
     } else {
       this.transport.on('state/transport', (p: TransportMsg) => {
         // A Maestro is clearly present now. If we joined an empty room first, our
@@ -179,6 +188,7 @@ export class Session {
       this.transport.on('chart/update', (p: ChartMsg) => setChart(p.roleId, p.objects));
       this.transport.on('role/remove', (p: { roleId: string }) => applyRemoveRole(p.roleId));
       this.transport.on('base/transpose', (p: TransposeMsg) => applySetTranspose(p.semitones));
+      this.transport.on('base/refOffset', (p: RefOffsetMsg) => applySetReferenceOffset(p.fileName, p.offsetSec));
     }
   }
 
@@ -187,6 +197,16 @@ export class Session {
   setTranspose(semitones: number) {
     applySetTranspose(semitones);
     if (this.seat === 'maestro') this.transport.send('base/transpose', { semitones: meta.base.transpose ?? 0 });
+  }
+
+  /** Align a named reference video and share the offset so every device — now or
+   *  on a later join — reuses it for that filename. Applies locally, then the
+   *  Maestro broadcasts it; a Player sends it up for the Maestro to persist + relay. */
+  setReferenceOffset(fileName: string, offsetSec: number) {
+    applySetReferenceOffset(fileName, offsetSec);
+    const msg: RefOffsetMsg = { fileName, offsetSec };
+    if (this.seat === 'maestro') this.transport.send('base/refOffset', msg);
+    else this.transport.send('intent/refOffset', msg);
   }
 
   // Apply an edited chart locally, then share it: the Maestro distributes it to

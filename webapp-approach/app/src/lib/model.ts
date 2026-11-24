@@ -81,6 +81,11 @@ export interface Base {
   lyrics: SongObject[]; // timed lyric lines (+ labels): the clonable skeleton
   import?: ImportSource; // the original chords+LRC paste, if built via the helper
   transpose?: number; // display transpose in semitones (ChordPro {transpose}); 0/undef = none
+  // Alignment offsets (seconds) for personal "play-along" reference videos, keyed by
+  // the video's FILE NAME. The video bytes stay device-local (never shared), but the
+  // offset is shared: once one person aligns a named video, anyone who later loads a
+  // video with the same filename reuses that offset instead of re-aligning it.
+  refOffsets?: Record<string, number>;
 }
 
 export interface Project {
