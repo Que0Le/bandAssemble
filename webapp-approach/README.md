@@ -30,6 +30,7 @@ Three things to keep an eye on (none fatal):
 | 02 | [architecture](02-architecture.md) | Star topology, dumb relay vs host, deploy modes, module layout, the `Transport` abstraction, MVP definition |
 | 03 | [data-model](03-data-model.md) | `Project`/arrangement TypeScript types, tagged-union notes, sharing boundary, open decisions |
 | 04 | [sync-and-signaling](04-sync-and-signaling.md) | NTP-style clock sync, intent→authoritative-state protocol, follower math, QR discovery, secure-context table, future WebRTC path |
+| — | [DEPLOY](DEPLOY.md) | Running it on a VPS behind Cloudflare (Tunnel + Caddy + relay service) |
 
 ## Recommended stack (verify versions)
 

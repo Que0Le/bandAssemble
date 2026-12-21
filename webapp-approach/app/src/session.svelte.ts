@@ -402,5 +402,8 @@ export class Session {
 export const session =
   SEAT === 'maestro' || SEAT === 'player' ? new Session(SEAT) : null;
 
-// debug handle for cross-tab verification (dev/testing only)
-(globalThis as unknown as { __session?: Session | null }).__session = session;
+// Debug handle for cross-tab verification. Dev server only: Vite drops this
+// branch from production builds, so a deployed page doesn't expose it.
+if (import.meta.env.DEV) {
+  (globalThis as unknown as { __session?: Session | null }).__session = session;
+}

@@ -94,7 +94,7 @@ exports a chart you can paste into the Editor. See
 | Project storage, `.bandpack` bundles | `src/lib/projects.ts` |
 | Media store (IndexedDB) | `src/lib/media.ts` |
 | Screens: Home, NewProject, RoleChooser, Editor, Chart, … | `src/components/` |
-| Stateless relay + prod static server | `relay.js` |
+| Stateless relay + LAN static server (limits, keepalive, per-network lobby) | `relay.js` |
 | Drum-tab helper (plain JS) | `public/drum-tab-helper/` |
 
 ## Notes
@@ -107,7 +107,13 @@ exports a chart you can paste into the Editor. See
 - The **build stamp** in the header shows which bundle a device has. If two devices
   differ, hard-reload the stale one.
 - `window.__session` (end of `src/session.svelte.ts`) is a **debug handle** for
-  cross-tab checks. Remove it before a real release.
-- The relay's startup message still prints the old spike URLs
-  (`?role=master` / `?role=client`); just open `/`.
+  cross-tab checks. It only exists under the dev server; production builds drop it.
 - No auth, by design: everyone in a session is a friend (see the spec).
+
+## Public deploy
+
+To run it on a VPS behind Cloudflare (HTTPS, no LAN needed), see
+[`../DEPLOY.md`](../DEPLOY.md). There Caddy serves the files and the relay runs with
+`HOST=127.0.0.1 TRUST_PROXY=1 ALLOWED_ORIGIN=…`; the relay also caps message size,
+devices per session and sessions, and pings sockets every 30 s. With `TRUST_PROXY=1`
+the Home page's live-session list only shows sessions from the viewer's own network.

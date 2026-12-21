@@ -216,7 +216,9 @@ missing), `[ ]` = not started._
 - [ ] Enforce the sharing stance (§10): exports currently include lyrics; there's no
       "shareable arrangement" export that strips lyrics, audio and images.
 - [ ] Revisit-months-later UX: readable overview of the whole arrangement.
-- [ ] HTTPS on the LAN, so phones get screen wake-lock (and PWA install, camera).
+- [~] HTTPS, so phones get screen wake-lock (and PWA install, camera): a public VPS
+      deploy behind Cloudflare is ready ([`webapp-approach/DEPLOY.md`](webapp-approach/DEPLOY.md));
+      HTTPS on a LAN-only setup is still open, and the app doesn't request wake-lock yet.
 
 ### Drum tab helper (prototype, `app/public/drum-tab-helper/`)
 - [x] Detect kick / snare / hi-hat onsets from a mixed track in the browser (no ML).
@@ -307,7 +309,9 @@ first.)
 **Still open**
 - **Bar grid:** add a tempo / bar grid (`%` repeats, time signatures, tight strum
   alignment), or stay seconds-only? Decide once real songs show the need.
-- **HTTPS on the LAN:** self-signed certificate, a local CA (mkcert), or a hosted
-  relay? Needed for screen wake-lock on phones.
+- **HTTPS without internet:** the hosted relay (VPS behind Cloudflare,
+  [`DEPLOY.md`](webapp-approach/DEPLOY.md)) gives HTTPS but needs internet at the
+  rehearsal. For a room with no signal: self-signed certificate or a local CA (mkcert)
+  on the LAN relay?
 - **Shareable exports:** what exactly a "share with another band" export strips
   (lyrics, audio, images, reference-video names), per §10.
