@@ -1,6 +1,7 @@
 # bandAssemble — Project Description & Roadmap
 
-_Last updated: 2026-11-14 · Status: prototyping — Svelte web app under [`webapp-approach/`](webapp-approach/)_
+_Last updated: 2026-12-21 · Status: working prototype — Svelte web app in
+[`webapp-approach/app/`](webapp-approach/app/). Phases 0–3 are largely built; see §8._
 
 ## 1. Vision
 
@@ -66,7 +67,10 @@ These are settled design decisions, not open questions:
    audio; **handhelds** mostly consume and make light edits.
 6. **Transport:** start with **local Wi-Fi** (one host broadcasts, others follow).
    **Bluetooth / no-infrastructure** is a later goal (harder cross-platform).
-7. **Tech stack:** **Flutter** for cross-platform UI and the consume side.
+7. **Tech stack:** a **web app** (Svelte 5 + Vite + TypeScript) plus a small stateless
+   Node relay (`ws`). Every device just opens a browser, so there's nothing to install.
+   (Flutter was the original plan, dropped on 2026-11-11 after the web spike proved out;
+   see [`webapp-approach/`](webapp-approach/).)
 8. **Notation is staged** (see §5): V1 uses cheap, high-value note types
    (chords, strumming patterns, lyrics, free text, images). Structured
    tab/sheet/drum editors come later.
@@ -137,9 +141,11 @@ one with zero notation engine, and directly serves the "documentation" goal.
 - The app **imposes the original recording's timing**; the band conforms to it
   (same mental model as a studio click track). Rubato / tempo drift in the original
   is simply followed by playing along with the audio.
-- Flutter leans on **native plugins / packages** for the risky parts: audio playback,
-  time-stretch (slow-down), and local networking. Quality varies — this is where
-  technical risk lives.
+- Browsers gate some features behind a **secure context** (HTTPS or `localhost`):
+  screen wake-lock, camera, installing as an app (PWA), `crypto.randomUUID`, the async
+  clipboard. Phones reaching the app over plain-http LAN don't get them, so the app
+  must degrade gracefully, and keeping a phone's screen awake mid-song needs HTTPS on
+  the LAN.
 - Cross-platform **Bluetooth** ad-hoc networking (iOS ↔ Android ↔ desktop) is a
   genuine research problem, deferred on purpose.
 
@@ -147,51 +153,84 @@ one with zero notation engine, and directly serves the "documentation" goal.
 
 ## 8. Roadmap / TODOs
 
+_Status as of 2026-12-21. `[x]` = built, `[~]` = partly built (the note says what's
+missing), `[ ]` = not started._
+
 ### Phase 0 — Validation & setup
-- [ ] Confirm Flutter package choices for: audio playback, waveform display,
-      time-stretch/slow-down, local network discovery + messaging.
-- [ ] Spike: play audio on one device, broadcast playhead over local Wi-Fi, scroll a
-      second device in rough sync. (De-risk the core experience first.)
-- [ ] Decide the project **file format** (the band's documentation artifact) and how
-      the master audio is stored/referenced (embedded vs. linked).
+- [x] Pick the stack: web app (Svelte 5 + Vite + TS) + Node `ws` relay. Media is played
+      by the browser's native media element; no waveform or time-stretch library.
+- [x] Spike: play audio on one device, broadcast playhead over local Wi-Fi, scroll a
+      second device in rough sync. Followers measured 30–40 ms behind the Maestro.
+- [x] Project **file format**: `.band.json` (text only, schema v4) and `.bandpack`
+      (project + media, for moving to another device). Media is linked by filename and
+      kept in the device's IndexedDB.
+- [ ] **Behavior test:** one real rehearsal with the band (§11). Not done yet, and still
+      the most important open item.
 
 ### Phase 1 — Editor (laptop) MVP
-- [ ] New project: upload master audio, show waveform + timeline.
-- [ ] Import LRC lyrics; display timed lyric lines on the timeline.
-- [ ] Drop / name / edit **markers**.
-- [ ] Define **roles**.
-- [ ] Place notes per role along the timeline (tap-to-drop while audio plays, or drag
-      on waveform): chord symbols, free text, image upload.
-- [ ] Strumming-pattern widget (per-bar beat grid, ↓/↑, rests, accents).
-- [ ] Save / load project.
+- [~] New project: upload master audio or video. Timing uses the native media player;
+      there's **no waveform** view.
+- [x] Import timed lyrics: LRC, merged with a pasted chord sheet (Ultimate Guitar /
+      ChordPro) through the timing and chord helper, with an offset stepper.
+- [x] Markers: `label` objects (sections / jump points).
+- [x] Define, switch and delete **roles**.
+- [~] Place notes per role: inline `[chords]`, free-text notes, `@solo` /
+      `@instrumental` lines, custom chord fingerings, tab blocks, and tap-to-time
+      (S / E / N / P keys) while the audio plays. **Image upload is not built.**
+- [~] Strumming: a free-text `strum` row (↓ ↑ ×) aligned under the lyric. No per-bar
+      beat-grid widget.
+- [x] Chord transpose, with chord diagrams (barre-shape fallback).
+- [x] Save / load: multiple projects on the device (localStorage for text, IndexedDB
+      for media), import / export, storage meter.
 
 ### Phase 2 — Handheld consume (play)
-- [ ] Open project, pick role.
-- [ ] Auto-scrolling view of that role's layer against the playhead.
-- [ ] Lyrics view for vocalist; chords + strumming for guitarist; etc.
-- [ ] Image notes render cleanly on small screens.
+- [x] Open project, pick role (a fresh player follows the Maestro's current role).
+- [x] Auto-scrolling view of that role's Chart: "Pages" spread or "Scroll"
+      teleprompter for portrait phones. Long lines wrap on mobile.
+- [x] Lyrics view for vocalist; chords + strum + chord diagrams for guitarist; etc.
+- [ ] Image notes render cleanly on small screens (blocked on image upload).
+- [x] Optional play-along **reference video** per player, aligned by an offset that's
+      shared with the band (keyed by filename; the video itself stays on the device).
 
 ### Phase 3 — Sync (local Wi-Fi)
-- [ ] Device discovery + session join on local network.
-- [ ] Single audio master: plays audio, broadcasts transport events.
-- [ ] Followers run local clock, auto-scroll, drift-correct.
-- [ ] Start / pause / stop / seek broadcast; "jump to marker" for all.
+- [x] Discovery + join: live-session list on the Home page, join by session code, QR
+      code or invite link.
+- [x] Single audio master: the Maestro plays audio and broadcasts transport events.
+- [x] Followers run a local clock (NTP-style sync), auto-scroll, drift-correct.
+- [x] Start / pause / seek; a player's seek or "jump to section" goes to the Maestro as
+      a request. Scrub bar on every seat.
+- [x] Edit → **Hand off**: a player edits a local draft and hands it to the Maestro,
+      who distributes it. Joiners get the authoritative project.
+- [x] Resilience: reconnect on resume, resume cache, iOS cold-start watchdog.
 
 ### Phase 4 — Practice
-- [ ] Select region between two markers; loop it.
-- [ ] Slow-down (time-stretch) for practice.
-- [ ] (Decide whether slow-down is needed earlier, in Phase 1/2.)
+- [x] Loop the current section.
+- [x] Slow-down: playback-rate control through the browser's media element, which keeps
+      pitch by default. A dedicated time-stretcher (SoundTouch) is only worth adding if
+      the native quality turns out to be too poor.
+- [~] Loop an arbitrary region between any two markers (A–B loop exists only in the
+      drum-tab helper).
 
 ### Phase 5 — Polish & documentation value
-- [ ] Export / share project (the band's arrangement memory).
+- [x] Export / share project (`.band.json`, `.bandpack`).
+- [ ] Enforce the sharing stance (§10): exports currently include lyrics; there's no
+      "shareable arrangement" export that strips lyrics, audio and images.
 - [ ] Revisit-months-later UX: readable overview of the whole arrangement.
+- [ ] HTTPS on the LAN, so phones get screen wake-lock (and PWA install, camera).
+
+### Drum tab helper (prototype, `app/public/drum-tab-helper/`)
+- [x] Detect kick / snare / hi-hat onsets from a mixed track in the browser (no ML).
+- [x] Hand-edit hits, A–B loop, pattern repeat, LRC overlay.
+- [x] Export an ASCII drum tab and a bandAssemble JSON chart; served inside the app
+      from the top bar.
 
 ### Future / deferred (explicitly out of V1)
 - [ ] Audio editing: cut, insert solo/improv sections (EDL over the audio).
-- [ ] Bluetooth / no-infrastructure transport.
-- [ ] Structured guitar/bass **tab editor** (V2).
-- [ ] Piano standard notation + drum notation (likely via MusicXML import).
-- [ ] In-app lyric timing (tap-to-time) as an alternative to LRC import.
+- [ ] Bluetooth / no-infrastructure transport (WebRTC behind the `Transport` interface).
+- [~] Guitar/bass tab: tab blocks exist as timed plain text; no structured editor (V2).
+- [~] Drum notation: the drum tab helper covers a first pass. Piano notation still
+      not started (likely via MusicXML import).
+- [x] In-app lyric timing (tap-to-time) as an alternative to LRC import.
 - [ ] Voice control.
 
 ---
@@ -230,7 +269,7 @@ just tech.**
 - Genuine whitespace: amateur + upload-your-own-master + per-role synced views +
   infra-light sync is unserved by any single product.
 - Already well de-scoped (single audio master, loose latency, LRC import,
-  photos-as-notation, Wi-Fi-first) — buildable by a solo/small team in Flutter.
+  photos-as-notation, Wi-Fi-first) — buildable by a solo/small team as a web app.
 
 **Against (the risks that actually decide it):**
 - **Amateur musicians monetize poorly** — price-sensitive, churn-prone; the buyer is
@@ -255,7 +294,20 @@ just tech.**
 first.)
 
 ## 9. Open questions (to revisit)
-- Do we want a simple global **slow-down** in V1, or defer all audio processing to
-  Phase 4?
-- Project file: embed audio (portable, large) or link it (small, fragile)?
-- Shared-clock mechanism over local Wi-Fi: host-as-reference vs. NTP-style exchange.
+
+**Resolved**
+- ~~Simple global slow-down in V1?~~ Yes: the Maestro's playback-rate control, using
+  the browser's pitch-preserving media playback.
+- ~~Embed audio or link it?~~ Both: projects link media by filename and keep it in
+  IndexedDB on the device; a `.bandpack` export embeds it for moving to another device.
+- ~~Shared clock: host-as-reference or NTP-style?~~ NTP-style exchange (4 timestamps,
+  keep the lowest-RTT sample, re-sync periodically); see
+  [`04-sync-and-signaling.md`](webapp-approach/04-sync-and-signaling.md).
+
+**Still open**
+- **Bar grid:** add a tempo / bar grid (`%` repeats, time signatures, tight strum
+  alignment), or stay seconds-only? Decide once real songs show the need.
+- **HTTPS on the LAN:** self-signed certificate, a local CA (mkcert), or a hosted
+  relay? Needed for screen wake-lock on phones.
+- **Shareable exports:** what exactly a "share with another band" export strips
+  (lyrics, audio, images, reference-video names), per §10.
