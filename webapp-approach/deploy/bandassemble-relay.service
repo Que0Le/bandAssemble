@@ -1,0 +1,25 @@
+# bandAssemble WebSocket relay — install at /etc/systemd/system/ on the VPS (see ../DEPLOY.md).
+[Unit]
+Description=bandAssemble WebSocket relay
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/bandassemble/relay
+ExecStart=/usr/bin/node relay.js
+Environment=PORT=8787
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=1
+Environment=ALLOWED_ORIGIN=https://band.sapientoria.com
+Restart=on-failure
+
+# runs as a throwaway user with no access to the rest of the system
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+# bandAssemble — append to /etc/caddy/Caddyfile on the VPS (see ../DEPLOY.md).
+# Plain HTTP on loopback only: Cloudflare terminates TLS, the tunnel carries the hop.
+
+http://band.sapientoria.com {
+	bind 127.0.0.1
+
+	# WebSocket relay. Caddy passes the upgrade through and forwards
+	# Cloudflare's CF-Connecting-IP header unchanged.
+	handle /ws {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	handle {
+		root * /srv/bandassemble/web
+		encode gzip zstd
+		try_files {path} /index.html
+		# hashed assets cache fine; never serve a stale app shell
+		@shell path /index.html
+		header @shell Cache-Control "no-cache"
+		file_server
+	}
+}
