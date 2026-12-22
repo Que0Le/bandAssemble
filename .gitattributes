@@ -1,0 +1,3 @@
+# Files that run or get copied onto Linux must keep Unix line endings.
+*.sh text eol=lf
+webapp-approach/deploy/** text eol=lf
