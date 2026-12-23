@@ -314,11 +314,25 @@
     note('back to first line');
   }
 
+  const SEEK_STEP = 0.5; // seconds per ←/→ press
+
   function onKey(e: KeyboardEvent) {
     const el = e.target as HTMLElement;
     if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
+    if (helpDlg?.open) return; // the help popup has focus: leave its keys alone
     const k = e.key.toLowerCase();
-    if (e.code === 'Space' || k === 's') {
+    // Space = play/pause, ←/→ = 0.5 s back/forward. preventDefault stops a focused
+    // button or the <video> from also reacting (a double toggle / a 5 s jump).
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePlay();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (!mediaEl) return;
+      e.preventDefault();
+      const d = e.key === 'ArrowLeft' ? -SEEK_STEP : SEEK_STEP;
+      const end = Number.isFinite(mediaEl.duration) ? mediaEl.duration : Infinity;
+      seekTo(Math.min(end, mediaEl.currentTime + d));
+    } else if (k === 's') {
       e.preventDefault();
       markStart();
     } else if (k === 'e') {
@@ -383,9 +397,22 @@
     if (isBase) setBase(objects);
     else setChart(roleId, objects);
   }
+  // "Save to project" is highlighted as the main action; after a click it shows the
+  // green ✓ "saved" look for 5 s, then fades back (CSS transition on .save).
+  let justSaved = $state(false);
+  let savedTimer: ReturnType<typeof setTimeout> | undefined;
   function saveToProject() {
     commit();
     note('saved ' + (isBase ? 'Base' : roleId) + ' to project');
+    justSaved = true;
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => (justSaved = false), 5000);
+  }
+
+  // Markup help: a native <dialog> (Esc closes it; a click on the backdrop too).
+  let helpDlg = $state<HTMLDialogElement | undefined>(undefined);
+  function onHelpClick(e: MouseEvent) {
+    if (e.target === helpDlg) helpDlg?.close(); // the backdrop, not the content
   }
   function saveFile() {
     commit(); // the download must reflect these edits
@@ -412,6 +439,7 @@
   });
 
   onDestroy(() => {
+    clearTimeout(savedTimer);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
   });
 </script>
@@ -433,8 +461,9 @@
     <div class="spacer"></div>
     <button
       class="btn save"
+      class:saved={justSaved}
       onclick={saveToProject}
-      title="Write these edits into the project (and this browser)">✓ Save to project</button
+      title="Write these edits into the project (and this browser)">{justSaved ? '✓ ' : ''}Save to project</button
     >
     <button class="btn" onclick={copySheet}>⧉ Copy sheet</button>
     <button class="btn" onclick={saveFile} title="Download the whole project as a file (includes these edits)"
@@ -488,6 +517,7 @@
       <div class="row">
         <button class="btn" onclick={parse}>Parse → objects</button>
         <button class="btn" onclick={pasteJson} title="Paste a copied chart JSON from the clipboard — keeps every timestamp">⧉ Paste JSON</button>
+        <button class="btn" onclick={() => helpDlg?.showModal()} title="How to write the Sheet: every item type and its markup">? Markup help</button>
         <span class="hint">Chords inline as [G]. Sections [Verse]. Strum ↓↑×. Notes (…). @solo/@instrumental for parts. <b>Am7 [x02010]</b> defines a fingering. Paste JSON here (then Parse) to keep times — <b>startMin</b>/<b>endMin</b> like "1:42" or raw startSec.</span>
       </div>
     </div>
@@ -565,7 +595,7 @@
         <div class="row tap-row">
           <button class="btn" onclick={togglePlay}>{playing ? '⏸' : '▶'}</button>
           <b class="clock">{curTime.toFixed(2)}s</b>
-          <button class="btn tap" onclick={markStart} title="Mark start of this line (space or S)">S start</button>
+          <button class="btn tap" onclick={markStart} title="Mark start of this line (S)">S start</button>
           <button class="btn" onclick={markEnd} title="Mark end of this line (E)">E end</button>
           <button class="btn" onclick={next} disabled={cur >= objects.length - 1} title="Next line (N)">N ↓</button>
           <button class="btn" onclick={prev} disabled={cur <= 0} title="Previous line (P)">P ↑</button>
@@ -574,7 +604,7 @@
         {#if objects.length}
           <p class="hint next">
             Line {cur + 1}/{objects.length}: <span class="nx">{preview(objects[cur])}</span>
-            <span class="dim">· space/S start · E end · N next · P prev · or click a line</span>
+            <span class="dim">· space play/pause · ←/→ 0.5 s · S start · E end · N next · P prev · or click a line</span>
           </p>
         {/if}
       {:else}
@@ -624,6 +654,33 @@
     </div>
   </div>
 </section>
+
+<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_noninteractive_element_interactions -->
+<dialog class="help" bind:this={helpDlg} onclick={onHelpClick} aria-labelledby="help-title">
+  <div class="help-body">
+    <div class="help-head">
+      <h2 id="help-title">Sheet markup</h2>
+      <button class="btn" onclick={() => helpDlg?.close()} aria-label="Close">✕</button>
+    </div>
+    <p>Each line of the Sheet becomes one item; what the line looks like decides its type. Blank lines separate items.</p>
+    <table>
+      <thead><tr><th>You write</th><th>Item</th><th>What it is</th></tr></thead>
+      <tbody>
+        <tr><td><code>[Verse]</code> <code>[Chorus]</code></td><td>label</td><td>Section heading: brackets alone on a line, with text that isn't a chord name.</td></tr>
+        <tr><td><code>[G]There is a [C]house</code></td><td>line</td><td>A lyric line. Put each chord in brackets right before the word it falls on.</td></tr>
+        <tr><td><code>@solo Lead break</code><br /><code>@instrumental</code></td><td>line (kind)</td><td>A part with no lyrics. Any word works after <code>@</code>.</td></tr>
+        <tr><td><code>↓ ↑ ↓↑ × ~</code></td><td>strum</td><td>Strumming pattern; attaches to the line above. Leading spaces are kept, to align it under the words.</td></tr>
+        <tr><td><code>(let it ring)</code></td><td>note</td><td>Attaches to the line above. Standing alone (after a blank line) it's a <b>comment</b>: shown, not timed.</td></tr>
+        <tr><td><code>e|---0---3---|</code><br /><code>B|-1---1---1-|</code></td><td>tab</td><td>Rows starting with a 1–3 letter name and <code>|</code> group into one tab block: guitar, bass, or drums (<code>HH|</code>, <code>SD|</code>).</td></tr>
+        <tr><td><code>```tab (Solo)</code><br />…<br /><code>```</code></td><td>tab</td><td>Fenced tab, for rows the rule above misses. A blank line inside splits it into blocks, each timed on its own.</td></tr>
+        <tr><td><code>Am7 [x02010]</code></td><td>chorddef</td><td>Your own fingering: one character per string, low E to high e (<code>x</code> = muted). Not timed.</td></tr>
+      </tbody>
+    </table>
+    <h3>Example</h3>
+    <pre>{'[Verse]\n[Am]There is a [C]house in New [D]Orleans\n↓  ↓↑  ↑↓↑\n(palm mute)\n@solo\n```tab (Intro riff)\ne|---0---3---|\nB|-1---1---1-|\n```\nAm7 [x02010]'}</pre>
+    <p class="hint">The Sheet holds no times. Set them in the Timing panel (S / E), or paste chart JSON and Parse to keep its times.</p>
+  </div>
+</dialog>
 
 <style>
   .editor {
@@ -876,11 +933,93 @@
     font-variant-numeric: tabular-nums;
     min-width: 64px;
   }
-  .btn.tap,
-  .btn.save {
+  .btn.tap {
     background: #1b3326;
     border-color: #2f6b45;
     color: #bdf0cf;
+  }
+  /* Save: highlighted as the main action (teal) until clicked; then the green ✓
+     "saved" look for 5 s, fading back via the transition. */
+  .btn.save {
+    background: #123238;
+    border-color: #4fd1c5;
+    color: #b8f5ee;
+    font-weight: 650;
+    transition:
+      background-color 0.8s ease,
+      border-color 0.8s ease,
+      color 0.8s ease;
+  }
+  .btn.save.saved {
+    background: #1b3326;
+    border-color: #2f6b45;
+    color: #bdf0cf;
+    transition: none;
+  }
+  /* Markup help popup. */
+  dialog.help {
+    width: min(760px, 94vw);
+    max-height: 88vh;
+    padding: 0;
+    border: 1px solid #2a3340;
+    border-radius: 12px;
+    background: #0e141c;
+    color: #e6edf3;
+  }
+  dialog.help::backdrop {
+    background: rgb(0 0 0 / 0.6);
+  }
+  .help-body {
+    padding: 14px 18px 18px;
+    font-size: 0.88rem;
+    line-height: 1.45;
+  }
+  .help-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .help-head h2 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .help h3 {
+    font-size: 0.9rem;
+    margin: 14px 0 6px;
+  }
+  .help table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .help th,
+  .help td {
+    text-align: left;
+    vertical-align: top;
+    padding: 6px 8px;
+    border-bottom: 1px solid #1c232e;
+  }
+  .help th {
+    color: #8b93a3;
+    font-weight: 600;
+    font-size: 0.78rem;
+  }
+  .help td:nth-child(2) {
+    color: #7fd0ff;
+    white-space: nowrap;
+  }
+  .help code,
+  .help pre {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: #f0d48a;
+  }
+  .help pre {
+    background: #0b0f16;
+    border: 1px solid #1c232e;
+    border-radius: 8px;
+    padding: 8px 10px;
+    overflow-x: auto;
+    margin: 0;
   }
   .next .nx {
     color: #ffcf6b;
@@ -902,8 +1041,13 @@
     padding: 4px 2px;
     border-bottom: 1px solid #161c25;
   }
+  /* The line playing now: a clearly lit row so it can be found at a glance while
+     timing against the video. (The left bar is .cur, the line you're marking.) */
   .trow.on {
-    background: #14202b;
+    background: #1d4150;
+  }
+  .trow.on .c {
+    color: #ffffff;
   }
   .trow.cur {
     box-shadow: inset 2px 0 0 #4fd1c5;
@@ -1004,7 +1148,8 @@
   }
   .pobj.on {
     opacity: 1;
-    background: #161f2a;
+    background: #1d4150;
+    box-shadow: inset 3px 0 0 #4fd1c5;
   }
   /* Phone: stack to one column and let the page scroll — drop the inner scroll
      boxes so there's no box-inside-a-scrolling-page double scroll. */

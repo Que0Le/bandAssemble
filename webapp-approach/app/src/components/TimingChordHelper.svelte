@@ -135,6 +135,12 @@
           spellcheck="false"
           placeholder={'[ti:Song]\n[00:12.00]There is a house\n[00:18.50]They call the Rising Sun'}
         ></textarea>
+        <p class="lrc-tip">
+          No .lrc yet? Search the song on
+          <a href="https://lrclib.net" target="_blank" rel="noopener noreferrer">lrclib.net</a>
+          (free, no account) and copy its <b>synced</b> lyrics. Not there? Time the lines yourself with S / E in
+          the Timing panel below.
+        </p>
       </div>
       <div class="col">
         <!-- svelte-ignore a11y_label_has_associated_control -->
@@ -256,6 +262,15 @@
     border: 1px solid #2a3340;
     border-radius: 8px;
     padding: 8px 10px;
+  }
+  .lrc-tip {
+    margin: 6px 0 0;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    color: #8b93a3;
+  }
+  .lrc-tip a {
+    color: #7fd0ff;
   }
   .status,
   .ctl {
