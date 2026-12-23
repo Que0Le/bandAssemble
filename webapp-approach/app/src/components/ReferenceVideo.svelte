@@ -81,7 +81,7 @@
     const est = await storageEstimate();
     if (est && est.quota) {
       const mb = (b: number) => Math.round(b / 1048576);
-      storageText = `${mb(est.usage)} / ${mb(est.quota)} MB`;
+      storageText = `On this device: ${mb(est.usage)} / ${mb(est.quota)} MB`;
     } else storageText = '';
   }
 

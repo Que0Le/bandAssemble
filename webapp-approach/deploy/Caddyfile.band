@@ -14,8 +14,11 @@ http://band.sapientoria.com {
 		root * /srv/bandassemble/web
 		encode gzip zstd
 		try_files {path} /index.html
-		# hashed assets cache fine; never serve a stale app shell
-		@shell path /index.html
+		# Hashed /assets/ cache fine; everything else (the app shell, which every
+		# route serves via try_files, and the drum-tab helper) must revalidate.
+		# Match on "not /assets/": header runs before try_files rewrites the path,
+		# so matching "/index.html" would miss "/" and app routes.
+		@shell not path /assets/*
 		header @shell Cache-Control "no-cache"
 		file_server
 	}

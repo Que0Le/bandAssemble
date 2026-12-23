@@ -138,8 +138,8 @@
     <h1>Projects</h1>
     <div class="grow"></div>
     {#if est}
-      <span class="meter" title="Local storage used on this device">
-        {mb(est.usage)} used{#if est.quota} · {mb(Math.max(0, est.quota - est.usage))} free{/if}
+      <span class="meter" title="This browser's storage on this device (projects + media). Never sent to the server.">
+        On this device: {mb(est.usage)} used{#if est.quota} · {mb(Math.max(0, est.quota - est.usage))} free{/if}
       </span>
       {#if persisted === false}
         <button class="btn" onclick={keepStorage} title="Ask the browser not to evict your projects"
